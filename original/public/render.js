@@ -6,6 +6,7 @@ const rowan = { x: 235, y: 570, vx: 0, facing: -1, color: 3, attackMs: 0 };
 
 export function createRenderer(canvas, background) {
   const c = canvas.getContext("2d", { alpha: false });
+  const still = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
   const frame = {
     w: 0,
     h: 0,
@@ -39,8 +40,9 @@ export function createRenderer(canvas, background) {
       c.scale(frame.scale, frame.scale);
       c.translate(-frame.x, -frame.y);
       c.drawImage(frame.terrain, 0, 0);
+      drawMoths(c, frame, still ? 0 : time);
       drawRopes(c, frame.ladders);
-      drawBeacons(c, state, frame.time);
+      drawBeacons(c, state, still ? 0 : frame.time);
       drawGlimmers(c, state, frame.time);
       drawActors(c, state, frame.time);
       drawParticles(c, state, frame.time);
@@ -77,6 +79,37 @@ function drawBackground(c, frame) {
   c.drawImage(image, offset, -(height - frame.h) * 0.55, width, height);
   c.fillStyle = "#477d7820";
   c.fillRect(0, 0, frame.w, frame.h);
+}
+
+// Moths turn around at the edges of each pocket of air. The folding wings
+// stay separate from the bright, circular glimmers a keeper can collect.
+function drawMoths(c, frame, time) {
+  const t = time * 0.001;
+  const left = Math.floor(frame.x / 185) - 1;
+  const right = Math.ceil((frame.x + frame.w / frame.scale) / 185) + 1;
+  c.save();
+  for (let i = left; i <= right; i++) {
+    const angle = t * 0.76 + i * 2.13;
+    const x = i * 185 + Math.sin(angle) * 62;
+    const y = 415 + Math.cos(angle * 1.8) * 37 + Math.sin(i * 1.72) * 137;
+    const spread = 0.24 + 0.76 * Math.abs(Math.cos(t * 5 + i));
+    c.save();
+    c.translate(x, y);
+    c.rotate(Math.sin(angle) * 0.44);
+    c.fillStyle = i % 2 === 0 ? "#84f0d1" : "#ffe5ad";
+    for (const side of [-1, 1]) {
+      c.beginPath();
+      c.ellipse(side * 5 * spread, -2, 5 * spread, 7, side * 0.63, 0, TAU);
+      c.fill();
+      c.beginPath();
+      c.arc(side * 3 * spread, 4, 3 * spread, 0, TAU);
+      c.fill();
+    }
+    c.fillStyle = "#423f61";
+    c.fillRect(-1, -4, 2, 9);
+    c.restore();
+  }
+  c.restore();
 }
 
 function drawRopes(c, ladders) {
@@ -123,6 +156,13 @@ function drawBeacons(c, state, time) {
     );
     label(c, beacon.name, beacon.x, beacon.y + 30);
     if (lit) {
+      for (let j = 0; j < 7; j++) {
+        const angle = (j / 7) * TAU + time * 0.0011;
+        const x = beacon.x + 30 + Math.cos(angle) * 34;
+        const y = beacon.y - 84 + Math.sin(angle) * 16;
+        c.fillStyle = "#fff6ac";
+        c.fillRect(x - 2, y - 2, 4, 4);
+      }
       c.fillStyle = "#ffdf9f1c";
       c.beginPath();
       c.arc(beacon.x + 30, beacon.y - 84, 75, 0, TAU);
